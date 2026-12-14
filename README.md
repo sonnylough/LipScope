@@ -14,6 +14,14 @@ Review spoken English from silent video on Windows. LipScope follows a speakerâ€
 4. Select **Import video**, then **Analyze video**. For a group, set the time range first and use **Auto speaker** to click a face at the start of the shot.
 5. Click a line to replay it. Compare the three ranked readings, click one to use it, or edit the wording and times with the pencil. Export SRT subtitles for your selected text or TXT and JSON for the alternatives.
 
+## Compare a proposed reading
+
+Use **Full video** to select one utterance (0.4 to 14 seconds), then use **Auto speaker** to mark the intended face. Click **Compare expert** and type an English phrase. Export earlier edits first. The comparison replaces the previous analysis.
+
+The independent search runs before the supplied words are scored. The comparison uses the same visual frames for both, merges matching readings, and reranks the combined list. Click **View comparison** to reopen it. TXT and JSON exports include the result.
+
+Check the interval and tracked frame count. If tracking breaks, the model uses the longest usable stretch. A short fragment can outscore a full sentence because the beginning or end is missing. In a test on a short reference clip, even the reference transcript received less than 0.1% of the relative weight. Rankings alone cannot confirm or disprove a statement.
+
 ## What the percentages mean
 
 LipScope compares up to three distinct English readings for each detected phrase. It uses CTC prefix beam search, scores the retained token sequences over possible frame alignments, and normalizes their weights over the displayed alternatives. A 70% share means that reading received 70% of the weight among the choices shown. It does not imply a 70% chance the speaker said it. There may be other readings outside the list. Clips with no usable face, too little motion or no supported words can return fewer options or a diagnostic message.

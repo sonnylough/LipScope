@@ -123,7 +123,7 @@ class Session:
         from reader import analyze
         res = analyze(self.media, start=options["start"], end=options["end"],
                       target=options.get("target"), progress=self.update,
-                      cancelled=self.stop.is_set)
+                      cancelled=self.stop.is_set, expert_text=options.get("expert"))
         self.result = json.dumps(res, separators=(",", ":"), allow_nan=False).encode()
 
 

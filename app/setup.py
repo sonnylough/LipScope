@@ -44,7 +44,7 @@ def download(part, item, completed):
     report(94*completed/TOTAL, label, True)
     while not part.exists() or part.stat().st_size < expected:
         pos = part.stat().st_size if part.exists() else 0
-        headers = {"User-Agent": "LipScope-Windows/1.1", "Accept-Encoding": "identity"}
+        headers = {"User-Agent": "LipScope-Windows/1.2", "Accept-Encoding": "identity"}
         if pos or expected > 100_000_000:
             headers["Range"] = f"bytes={pos}-{min(pos+BLOCK, expected)-1}"
         try:
@@ -133,7 +133,7 @@ def install():
             cwd=ROOT, env=options, capture_output=True, creationflags=0x08000000)
         if check.returncode:
             raise RuntimeError("The AI engine could not start. Check the Microsoft Visual C++ x64 runtime and use a short writable folder path. See Quick start.txt.")
-    READY.write_text("1.1.0\n", encoding="ascii")
+    READY.write_text("1.2.0\n", encoding="ascii")
     for entry in COMPONENTS:
         (CACHE / entry["sha256"]).unlink(missing_ok=True)
     report(100, "Ready to analyze videos.", True)

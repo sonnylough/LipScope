@@ -26,6 +26,15 @@ GET STARTED
    Export before running another analysis, refreshing or closing the window.
    The next analysis replaces the previous set of captions.
 
+COMPARE AN EXPERT READING
+
+Choose a range of 0.4 to 14 seconds and select a face if needed. Export
+existing edits first. Choose Compare expert, enter the proposed English
+words, then choose Compare readings. The app scores the phrase after
+ranking the AI options independently. A matching phrase appears once.
+View comparison reopens the report. TXT and JSON include the comparison.
+Missing frames can favor a short fragment over a complete sentence.
+
 EXPORT
 
 SRT    Timed subtitles with the current edits, relative to the original video.

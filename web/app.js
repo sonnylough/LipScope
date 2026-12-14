@@ -15,7 +15,9 @@ let showCC=true,marks=true,timer=0,wasPlaying=false,drag=false,task=null;
 const isPartial=()=>from>.005||to<duration-.005;
 function toast(msg){clearTimeout(timer);$('toast').textContent=msg;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,5000)}
 function update(){
- for(const name of ['play','prev','next','speed','speaker','cc','marks','fs','range','analyze']) $(name).disabled=busy||!has;
+ for(const name of ['play','prev','next','speed','speaker','cc','marks','fs','range','analyze','compare']) $(name).disabled=busy||!has;
+ $('compare').textContent=results?.comparison?'View comparison':'Compare expert';
+ $('compare').classList.toggle('toggled',!!results?.comparison);
  $('import').disabled=busy;$('add').disabled=busy||!results;$('export').disabled=busy||!results;
  $('analyze').querySelector('span').textContent=(results?'Reanalyze':'Analyze')+(isPartial()?' selection':' video');
  $('speaker').querySelector('span').textContent=picking?'Cancel selection':target?'Speaker selected':'Auto speaker';
@@ -276,10 +278,55 @@ function editLine(i){
  $('entry').value=old?.text||'';$('entry').focus()
 }
 $('add').onclick=()=>editLine(-1);
+function expertForm(){
+ const selection=isPartial()&&to-from<=14;
+ const a=selection?from:duration<=14?0:Math.min(Math.floor(v.currentTime*25)/25,Math.max(0,duration-1));
+ const b=selection?to:duration<=14?duration:Math.min(duration,a+4);
+ const prior=results?.comparison;
+ dialog('Compare an expert reading',
+  '<p>Choose one utterance between 0.4 and 14 seconds. To follow a specific speaker, set the range and click their face using Auto speaker first.</p>'+
+  times(a,b)+'<label>Expert’s English reading<textarea id="expertText" maxlength="180" required placeholder="Enter the proposed words"></textarea></label>'+
+  '<p>The AI ranks its own options first. It then compares your phrase against the same frames. This replaces the current analysis.</p>',()=>{
+    const range=readTimes(.4),phrase=$('expertText').value.trim().replace(/\s+/g,' ');
+    if(!range)return false;
+    if(range[1]-range[0]>14.00001){$('err').textContent='Limit the selection to 14 seconds.';return false}
+    if(!/[A-Za-z]/.test(phrase)){$('err').textContent='Enter the proposed words in English.';return false}
+    if(dirty&&!confirm('Replace your edited captions with the comparison?'))return false;
+    dirty=false;from=Math.round(range[0]*25)/25;to=Math.round(range[1]*25)/25;seek(from);
+    processVideo(null,phrase);
+  },'Compare readings');
+ $('expertText').value=prior?.expert||'';$('expertText').focus()
+}
+function comparisonView(){
+ const r=results?.comparison;if(!r)return;
+ dialog('Expert comparison','<div id="comparisonBody"></div>',null,'Review video',
+ ['New comparison',()=>{modal.close();expertForm()},'flat']);
+ const host=$('comparisonBody');
+ const put=(tag,cls,txt,parent=host)=>{const el=document.createElement(tag);el.className=cls;el.textContent=txt;parent.append(el);return el};
+ put('div','cmpMeta',stamp(r.start)+' – '+stamp(r.end)+'   ·   '+r.used+' / '+r.total+' frames used');
+ put('div','eyebrow','Independent AI reading');
+ put('strong','cmpLead',r.ai||'No ranked reading');
+ put('div','eyebrow','Expert reading');
+ put('strong','cmpLead',r.expert);
+ if(r.choices?.length){
+  put('div','eyebrow','Relative model weights');
+  for(const [i,entry] of r.choices.entries()){
+    const row=put('div','cmpRow'+(entry.isExpert?' expertRow':''),'');
+    put('span','',String(i+1),row);put('span','',entry.text,row);
+    put('small','',entry.isExpert?(entry.isAI?'BOTH':'EXPERT'):'AI',row);
+    put('strong','',entry.shareLabel,row);
+  }
+ }
+ put('p','cmpVerdict',r.conclusion);
+ if(r.caution)put('p','cmpWarning',r.caution);
+ put('p','cmpNote','These weights compare only the listed readings. Even a correct sentence can score below 0.1%. This does not establish what was said.');
+}
+$('compare').onclick=()=>results?.comparison?comparisonView():expertForm();
 $('help').onclick=()=>dialog('Using LipScope',
  '<p><strong>1. Import a video.</strong> Use a well-lit close-up with a clear view of the lips. A local, silent 25 fps copy is used for playback and analysis.</p>'+
  '<p><strong>2. Choose the speaker.</strong> The default tracks the largest visible face at the start. For a group shot, set the range first, then click Auto speaker and pick a face. Analyze separate shots individually.</p>'+
  '<p><strong>3. Compare readings.</strong> Click a line to replay it and see the top three options. The percentages compare only those options. All three may be wrong. Click one to use it, or edit with the pencil.</p>'+
+ '<p><strong>4. Compare expert.</strong> Pick a single utterance and enter an independent English interpretation. The comparison uses the longest usable span. Export TXT or JSON to keep the rankings.</p>'+
  '<p>Visibility measures image quality. Mouth opening is the lip gap relative to mouth width. Neither measures accuracy. Dotted words have weaker model signals. Facial motion alone can be ambiguous.</p>'+
  '<p><kbd>Space</kbd> Play / pause &nbsp; <kbd>←</kbd> <kbd>→</kbd> Frame step<br><kbd>M</kbd> Tracking &nbsp; <kbd>C</kbd> Captions &nbsp; <kbd>F</kbd> Full screen</p>'+
  '<p>English · Non-commercial research only. Use footage you have permission to analyze. All processing stays on this computer.</p>');
@@ -288,10 +335,14 @@ $('export').onclick=()=>menu($('menu').hidden);
 document.addEventListener('click',e=>{if(!e.target.closest('#exportWrap'))menu(false)});
 for(const el of document.querySelectorAll('[data-out]'))el.onclick=()=>{
  menu(false);const type=el.dataset.out;
- if(!lines.length&&type!=='json')return toast('Add a caption before exporting a transcript.');
+ if(!lines.length&&type!=='json'&&!(type==='txt'&&results.comparison))return toast('Add a caption before exporting a transcript.');
  let text='';
  if(type==='srt')text=lines.map((l,i)=>[i+1,stamp(l.start,true)+' --> '+stamp(l.end,true),l.text,''].join('\r\n')).join('\r\n');
  if(type==='txt')text=['LipScope   |   English visual speech draft',source,'Percentages are relative weights among listed readings, not accuracy.','',...lines.flatMap(l=>[stamp(l.start)+'  '+l.text,...(l.alternatives||[]).map((a,i)=>'  '+(i+1)+'. '+a.share.toFixed(1)+'%  '+a.text),''])].join('\r\n');
+ if(type==='txt'&&results.comparison){
+   const c=results.comparison;
+   text+=['','EXPERT COMPARISON',stamp(c.start)+' – '+stamp(c.end)+'   '+c.used+' / '+c.total+' frames used','Independent AI   '+(c.ai||'—'),'Expert   '+c.expert,...c.choices.map((o,i)=>(i+1)+'. '+o.shareLabel+'   '+o.text+(o.isExpert?'   [expert]':'')),c.conclusion,c.caution||''].join('\r\n')
+ }
  if(type==='json')text=JSON.stringify({...results,source,language:'en',model:'Auto-AVSR int8 CTC',audioUsed:false,captions:lines});
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type==='json'?'application/json':'text/plain;charset=utf-8'}));
  a.download=(source.replace(/\.[^.]+$/,'')||'video')+'-LipScope.'+type;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);dirty=false
@@ -308,13 +359,13 @@ function readyMedia(){
   v.src='media?version='+Date.now();v.load()
  })
 }
-async function processVideo(file){
+async function processVideo(file,expert=''){
  if(busy)return;
  if(dirty&&!confirm('Replace your edited captions? Export them first if you want to keep them.'))return;
  v.pause();picking=false;busy=true;task=file?'import':'analyze';$('cancel').disabled=false;$('toast').hidden=true;
  progress(0,file?'Importing video':'Starting local AI');update();
  try{
-  await api(task,file||JSON.stringify({start:from,end:to,target}));
+  await api(task,file||JSON.stringify({start:from,end:to,target,expert}));
   while(true){
    const s=await api('status');
    if(s.state==='error')throw Error(s.message);
@@ -328,6 +379,7 @@ async function processVideo(file){
   }else{
     results=await api('result');lines=results.captions.map(l=>({...l}));dirty=false;
     seek(lines[0]?.start??from);
+    if(expert&&results.comparison)comparisonView();
   }
  }catch(e){toast(e.message==='Failed to fetch'?'The local session is unavailable. Reopen LipScope.':e.message)}
  finally{busy=false;task=null;renderLines()}
@@ -346,7 +398,15 @@ setInterval(()=>api('ping').catch(()=>{}),20000);
 (async()=>{
  try{
   const st=await api('status');
-  if(st.media&&!busy){await readyMedia();source='Current video';if(st.results){results=await api('result');lines=results.captions.map(l=>({...l}));from=results.start;to=results.end}renderLines()}
+  if(st.media&&!busy){
+   await readyMedia();source='Current video';
+   if(st.results){
+    results=await api('result');lines=results.captions.map(l=>({...l}));
+    from=results.start;to=results.end;target=results.target||null;
+    seek(Math.min((results.comparison?.start??lines[0]?.start??from)+.24,to-.04));
+   }
+   renderLines()
+  }
  }catch(e){toast(e.message)}
 })();
 

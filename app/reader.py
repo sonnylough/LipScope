@@ -157,7 +157,7 @@ def captions(words, frames, start, end, log_probs, vocab):
 
 
 def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
-            cancelled=lambda: False):
+            cancelled=lambda: False, expert_text=None):
     """Input is the app's silent constant-rate 25 fps video."""
     cv2.setNumThreads(2)
     cap = cv2.VideoCapture(str(path))
@@ -169,12 +169,18 @@ def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
         last = min(count, int(round(end * FPS))) if end is not None else count
         if last - first < 10:
             raise ValueError("Choose at least 0.4 seconds of video.")
+        if expert_text:
+            if not isinstance(expert_text,str) or not re.search('[a-zA-Z]',expert_text) or len(expert_text)>180:
+                raise ValueError("Enter an English reading of up to 180 characters.")
+            if last-first > 14*FPS:
+                raise ValueError("Choose a single utterance lasting up to 14 seconds.")
         if first:
             cap.set(cv2.CAP_PROP_POS_FRAMES, first)
         total = last - first
         frames, lines, records = [], [], []
         chunk_start = 0
         stats = dict(longest=0, decoded=0)
+        spans = []
         last_valid = -1
 
         def check():
@@ -200,7 +206,10 @@ def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
                     progress(upto/total, "Comparing English readings")
                     stats["decoded"] += 1
                     words, logits, vocab = decode(aligned(usable))
-                    lines.extend(captions(words, fs, fs[0]["t"], fs[-1]["t"]+1/FPS, logits, vocab))
+                    if expert_text:
+                        spans.append((len(valid),fs,logits,vocab))
+                    else:
+                        lines.extend(captions(words, fs, fs[0]["t"], fs[-1]["t"]+1/FPS, logits, vocab))
             records = records[upto-chunk_start:]
             chunk_start = upto
 
@@ -240,6 +249,36 @@ def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
         start, end = first / FPS, (first+len(frames)) / FPS
         found = sum(f["found"] for f in frames)
         segments = activity_segments(frames, start, end)
+        comparison = None
+        if expert_text:
+            if spans:
+                # Choose a continuous tracked interval without using the supplied words.
+                used, fs, logits, vocab = max(spans,key=lambda s:s[0])
+                t0,t1 = fs[0]["t"],round(fs[-1]["t"]+1/FPS,3)
+                quality=round(float(np.mean([f["quality"] for f in fs])),3)
+                choices=rank_readings(logits,vocab)
+                if choices:
+                    lines.append(dict(start=t0,end=t1,text=choices[0]["text"],review=[],
+                                      quality=quality,alternatives=choices))
+                    from expert import compare
+                    progress(.98,"Scoring the supplied reading separately")
+                    comparison=compare(logits,vocab,expert_text,choices)
+                    comparison.update(start=t0,end=t1,used=used,total=len(frames),
+                                      quality=quality,independent=choices)
+                    notes=[]
+                    if used<len(frames):
+                        notes.append("The comparison only covers the longest usable stretch. Missing frames may contain words.")
+                    if quality<.42:
+                        notes.append("The mouth is hard to see.")
+                    if len(choices[0]["text"].split())+2<len(expert_text.split()):
+                        notes.append("The AI recovered a much shorter fragment. A full sentence may score poorly even when some words match.")
+                    if len(choices[0]["text"].split())<=2:
+                        notes.append("The AI reading is a short fragment. Another reading may fit.")
+                    comparison["caution"]=" ".join(notes)
+            if comparison is None:
+                comparison=dict(expert=expert_text,choices=[],independent=[],share=None,rank=None,
+                                ai=None,used=0,total=len(frames),start=start,end=end,
+                                status="insufficient",conclusion="No comparable word sequence was recovered. The expert reading remains unverified.")
         for f in frames:
             for k in ("anchors", "span", "center"):
                 f.pop(k, None)
@@ -250,7 +289,7 @@ def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
             reason = ("no_face" if not found else "short_track" if stats["longest"] < 10
                       else "low_motion" if not stats["decoded"] else "no_words")
         return dict(start=start, end=end, fps=FPS, frames=frames, captions=lines,
-                    reason=reason, diagnostics=stats,
+                    reason=reason, diagnostics=stats, comparison=comparison, target=target,
                     shareMeaning="Relative CTC weights among displayed alternatives only. Not calibrated accuracy.",
                     segments=segments, tracked=found, count=len(frames))
     finally:
