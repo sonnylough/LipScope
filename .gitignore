@@ -1,0 +1,15 @@
+/python/
+/runtime/
+/models/
+/tools/
+/.setup/
+/.ready
+/LipScope.exe
+/dist/
+__pycache__/
+*.pyc
+*.log
+*.zip
+*.mp4
+*.srt
+.env

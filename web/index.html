@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14152b"><title>LipScope · English lip reading</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script></head><body>
+<div id="desk">
+<header>
+  <div class="brand"><img src="logo.svg" alt="">LipScope</div>
+  <div class="divider"></div>
+  <div id="filename">English lip reading</div>
+  <span class="space"></span>
+  <div class="local"><i></i>Local AI</div>
+  <button id="import"><b data-i="FolderOpen"></b>Import video</button>
+  <div id="exportWrap">
+    <button id="export" aria-expanded="false" disabled><b data-i="Download"></b>Export<b data-i="ChevronDown"></b></button>
+    <div id="menu" hidden>
+      <button data-out="srt"><b data-i="Captions"></b>Subtitles <small>SRT</small></button>
+      <button data-out="txt"><b data-i="FileText"></b>Transcript <small>TXT</small></button>
+      <button data-out="json"><b data-i="FileJson"></b>Analysis data <small>JSON</small></button>
+    </div>
+  </div>
+  <button id="help" class="flat icon" title="Help and shortcuts" aria-label="Help and shortcuts"><b data-i="CircleHelp"></b></button>
+</header>
+<main>
+  <section id="viewer">
+    <div id="stage">
+      <video id="video" muted playsinline preload="auto" disablepictureinpicture></video>
+      <canvas id="overlay"></canvas>
+      <div class="badge" id="clipBadge"><u></u><span id="badgeText">SOURCE VIDEO</span></div>
+      <span id="resolution" hidden></span>
+      <div id="empty">
+        <div class="reticle"><canvas id="mesh" width="720" height="340"></canvas><s></s><s></s><s></s><s></s></div>
+        <h1>Read lips from video</h1>
+        <p>Drop a video here or choose a file from your computer.</p>
+        <button id="choose" class="primary"><b data-i="Upload"></b>Import video</button>
+        <small>MP4 &nbsp;·&nbsp; MOV &nbsp;·&nbsp; MKV &nbsp;·&nbsp; WEBM &nbsp;·&nbsp; AVI</small>
+      </div>
+      <div id="sub" hidden></div><div id="pickTip" hidden>Click the speaker’s face</div>
+      <div id="busy" hidden><div class="loader"></div><strong id="busyTitle"></strong><div class="meter"><i id="fill"></i></div><span id="percent"></span><button id="cancel">Cancel</button></div>
+      <div id="drop" hidden><b data-i="Upload"></b>Drop video to import</div>
+    </div>
+    <div id="transport">
+      <button id="play" class="icon play" title="Play / Pause (Space)" aria-label="Play or pause" disabled><b data-i="Play"></b></button>
+      <button id="prev" class="icon flat" title="Previous frame (←)" aria-label="Previous frame" disabled><b data-i="StepBack"></b></button>
+      <button id="next" class="icon flat" title="Next frame (→)" aria-label="Next frame" disabled><b data-i="StepForward"></b></button>
+      <div class="speed"><select id="speed" aria-label="Playback speed" disabled><option value=".25">0.25×</option><option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select><b data-i="ChevronDown"></b></div>
+      <span class="space"></span>
+      <button id="speaker" class="compact" title="Click a face at the start of the selected range" disabled><b data-i="ScanFace"></b><span>Auto speaker</span></button>
+      <button id="cc" class="icon flat toggled" title="Show or hide subtitles (C)" aria-label="Subtitles" aria-pressed="true" disabled><b data-i="Captions"></b></button>
+      <button id="marks" class="icon flat toggled" aria-pressed="true" title="Show or hide tracking (M)" aria-label="Tracking overlay" disabled><b data-i="ScanLine"></b></button>
+      <button id="fs" class="icon flat" title="Full screen (F)" aria-label="Full screen" disabled><b data-i="Maximize"></b></button>
+    </div>
+  </section>
+  <aside>
+    <section class="box" id="transcript">
+      <div class="cap"><h2>AI transcript</h2><span class="lang">ENGLISH</span><span class="space"></span><button id="add" class="flat icon" title="Add a caption at the playhead" aria-label="Add caption" disabled><b data-i="Plus"></b></button></div>
+      <div id="lines"></div>
+      <div id="hint">AI drafts can miss or confuse similar-looking words.</div>
+    </section>
+    <section class="box" id="tracking">
+      <div class="cap"><h2>Lip tracking</h2><span class="space"></span><span id="trackingState">Awaiting video</span></div>
+      <div class="trackingRow">
+        <div id="zoom"><canvas id="closeup" width="480" height="300"></canvas><b id="zoomHint" data-i="ScanFace"></b></div>
+        <div class="metrics">
+          <label>Mouth opening<strong id="opening">—</strong></label><div class="bars"><i id="openBar"></i></div>
+          <label>Visibility<strong id="quality">—</strong></label><div class="bars"><i id="qBar"></i></div>
+        </div>
+      </div>
+    </section>
+    <button id="analyze" class="primary" disabled><b data-i="ScanLine"></b><span>Analyze video</span></button>
+  </aside>
+</main>
+<section class="timeline box">
+  <div class="timeHead">
+    <h3>Lip motion</h3>
+    <span class="legend motion">Movement</span><span class="legend gap">Tracking gap</span>
+    <span class="space"></span>
+    <button class="compact" id="range" disabled><b data-i="MoveHorizontal"></b><span>Full video</span></button>
+    <div id="clock"><span id="current">00:00.00</span><em>/</em><span id="total">00:00.00</span></div>
+  </div>
+  <div id="scrub" role="slider" aria-label="Playback position" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" tabindex="0"><canvas id="wave"></canvas></div>
+</section>
+<footer><b data-i="VolumeX"></b>Visual only<span>·</span>No audio used <span class="space"></span><span id="summary"></span><span class="engine">Auto-AVSR &nbsp; / &nbsp; Research use</span></footer>
+</div>
+<input type="file" id="file" accept="video/*,.mp4,.m4v,.mov,.avi,.mkv,.webm,.mpg,.mpeg,.wmv,.ts" hidden>
+<div id="toast" role="status" hidden></div>
+<dialog id="modal"><form id="form">
+  <div class="dialogHead"><h3 id="title"></h3><button class="icon flat" type="button" id="close" aria-label="Close"><b data-i="X"></b></button></div>
+  <div id="content"></div><div id="actions"></div>
+</form></dialog>
+</body></html>

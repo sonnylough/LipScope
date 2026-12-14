@@ -1,0 +1,92 @@
+LIPSCOPE  /  ENGLISH LIP READING
+Windows x64  |  Local inference  |  Non-commercial research only
+
+GET STARTED
+
+1. Double-click LipScope.exe. Keep the entire LipScope folder together.
+   Read the model terms, then select Agree and install if you accept.
+   Setup downloads about 385 MB from PyPI, Google and Hugging Face.
+   The ZIP includes Python 3.12.10 with its import paths set for this app.
+   No API key is needed. Use Extract All before opening the app.
+
+2. Select Import video or drag in a video. Try MP4, MOV, MKV, WebM or AVI.
+   The original stays unchanged. A silent 25 fps preview is prepared locally.
+   Large videos may take time to open and need extra temporary disk space.
+
+3. For one clear speaker, choose Analyze video. For a group, select Full video
+   to set a time range in seconds, then select Auto speaker and click the
+   desired face in the first frame of that range. Run Analyze selection.
+   Start a new selection after a camera cut or a change of speaker.
+   Choosing Speaker selected again restores automatic selection.
+
+4. Click a line to replay it. Compare the three ranked readings and click
+   one to use it as the caption. Percentages are model weights relative
+   to the displayed readings. All three may be wrong. Weak signals can
+   produce fewer choices or none. Use the pencil to edit text or timing.
+   Export before running another analysis, refreshing or closing the window.
+   The next analysis replaces the previous set of captions.
+
+EXPORT
+
+SRT    Timed subtitles with the current edits, relative to the original video.
+TXT    A time-stamped transcript with the ranked readings and shares.
+JSON   Caption data, review flags, mouth motion and frame measurements.
+       Time is in seconds. Face and mouth boxes are [left, top, width, height]
+       as fractions of the frame. Lip coordinates are also normalized.
+       Empty detections mean the selected face was not located in that frame.
+
+Controls    Space plays or pauses. Left and right arrows move one preview frame.
+            M toggles tracking. C toggles captions. F toggles full screen.
+            O opens the file picker. Click or drag on the timeline to seek.
+
+REVIEW THE EVIDENCE
+
+LipScope estimates spoken English from visible motion. It never transcribes
+an audio track. Different sounds can look identical. AI text can omit,
+substitute or invent words, including entire phrases. Verify any important
+statement independently. Dotted words have weaker model signals. Other
+words can also be incorrect. The captions and their timing are approximate.
+
+Visibility is a picture-quality estimate, not a probability of accuracy.
+Mouth opening measures the gap between the lips relative to their width.
+The timeline shows lip-shape changes. Orange indicates a tracking gap.
+Brief occlusions can be bridged. Long ones split the analysis.
+Tracking follows position and size. If faces cross, check the chosen speaker.
+
+For better results use steady, front-facing close-ups in good light, ideally
+25 fps or faster. Keep the mouth in focus and unobstructed. Review one shot
+at a time. Skip shots with very small faces, extreme angles or motion blur.
+No captions may be produced for very short, still or unclear sections.
+
+LOCAL OPERATION
+
+Use videos you are entitled to analyze. LipScope serves the interface only
+on this computer, through a random 127.0.0.1 address. It does not upload
+your video to a cloud service. A temporary working copy is removed after
+conversion. The local preview is normally removed about two minutes after
+the window stops connecting. Closing the app abruptly may leave temporary
+files in the Windows temp folder. Exports remain in your Downloads folder
+or in the location you select in the browser.
+
+If the session expires, reopen LipScope.exe and import the video again.
+If the app is moved to a different Windows x64 PC, it needs Edge or Chrome,
+the .NET Framework and the Microsoft Visual C++ x64 runtime.
+https://aka.ms/vc14/vc_redist.x64.exe
+If setup stops, reopen LipScope.exe in a short writable folder to retry.
+
+MODEL AND COMPONENT CREDITS
+
+English visual speech model by Ma et al., Auto-AVSR, ICASSP 2023.
+The LRS3_V_WER19.1 checkpoint was converted to an int8 ONNX encoder
+and CTC head by eschmechel. Its training data terms restrict these weights
+to non-commercial research. Do not use the downloaded model commercially.
+https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx
+https://github.com/mpc001/auto_avsr
+
+Face tracking uses Google MediaPipe Face Landmarker, float16 v1.
+https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker
+Inference runs on the CPU with ONNX Runtime. The application also uses
+OpenCV, NumPy and Python. See python/LICENSE.txt, runtime package metadata
+and web/lucide-license.txt for third-party notices.
+
+
