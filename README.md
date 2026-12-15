@@ -4,7 +4,9 @@ Review spoken English from silent video on Windows. LipScope follows a speaker�
 
 **[Download LipScope for Windows x64](https://github.com/sonnylough/LipScope/releases/latest/download/LipScope-Windows-x64.zip)** · [Release notes](https://github.com/sonnylough/LipScope/releases/latest) · [Quick start](Quick%20start.txt)
 
-![LipScope's local video workspace with the transcript, mouth detail and motion timeline](docs/preview.png)
+![LipScope’s 16:9 workspace with the transcript, mouth detail and motion timeline](docs/preview.png)
+
+The desktop layout and video preview use a 16:9 frame. Portrait and square videos keep their original proportions. Narrow windows place the analysis panel below the preview.
 
 ## Open the app
 

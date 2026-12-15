@@ -251,12 +251,25 @@ class Handler(BaseHTTPRequestHandler):
             self.send({"message": "Could not create a temporary copy. Check free disk space."}, 500)
 
 
+def window_size():
+    """Fit a 16:9 window to the Windows work area, excluding the taskbar."""
+    units = 100  # 1600 x 900 on larger desktops.
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes.wintypes import RECT
+        area = RECT()
+        if ctypes.windll.user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(area), 0):
+            units = min(units, (area.right - area.left) // 16, (area.bottom - area.top) // 9)
+    return 16 * units, 9 * units
+
+
 def launch(url):
     for env, app in [("ProgramFiles(x86)", "Microsoft/Edge/Application/msedge.exe"),
                      ("ProgramFiles", "Google/Chrome/Application/chrome.exe")]:
         browser = Path(os.environ.get(env, "")) / app
         if browser.is_file():
-            subprocess.Popen([str(browser), "--app=" + url, "--window-size=1420,940"],
+            width, height = window_size()
+            subprocess.Popen([str(browser), "--app=" + url, f"--window-size={width},{height}"],
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return
     webbrowser.open(url)
