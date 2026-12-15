@@ -13,6 +13,7 @@ from tracking import LipTracker, activity_segments
 from beam import candidates
 from body_motion import BodyTracker
 from behavior import summarize as summarize_behavior
+import review as evidence_review
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "models"
@@ -113,11 +114,13 @@ def rank_readings(log_probs, vocab):
     return readings
 
 
-def captions(words, frames, start, end, log_probs, vocab):
+def captions(words, frames, start, end, log_probs, vocab, slices=None):
     if not words:
         alternatives = rank_readings(log_probs, vocab)
         if not alternatives:
             return []
+        if slices is not None:
+            slices.append((0, len(frames), alternatives))
         return [dict(start=round(start,3), end=round(end,3), text=alternatives[0]["text"],
                      review=alternatives[0]["text"].lower().split(), alternatives=alternatives,
                      quality=round(float(np.mean([f["quality"] for f in frames])),3))]
@@ -151,6 +154,8 @@ def captions(words, frames, start, end, log_probs, vocab):
         if not alternatives:
             continue
         phrase = alternatives[0]["text"]
+        if slices is not None:
+            slices.append((cuts[j], cuts[j+1], alternatives))
         lines.append(dict(start=round(t0, 3), end=round(t1, 3), text=phrase,
                           alternatives=alternatives,
                           review=[w.lower() for _, w, flag in g if flag],
@@ -182,12 +187,22 @@ def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
         frames, lines, records = [], [], []
         chunk_start = 0
         stats = dict(longest=0, decoded=0)
-        spans = []
+        spans, evidence = [], []
         last_valid = -1
 
         def check():
             if cancelled():
                 raise CancelledError()
+
+        def inspect(images, fs, logits, vocab, slices, expert=None):
+            if not slices:
+                return
+            repeat = total <= 14 * FPS
+            progress(.89 if expert else .87*len(frames)/total,
+                     "Checking reading stability" if repeat else "Reviewing word alignment")
+            evidence.extend(evidence_review.analyze_span(
+                images, fs, logits, vocab, slices, FPS, decode, rank_readings, check,
+                repeat=repeat, expert=expert))
 
         def flush(upto):
             nonlocal chunk_start, records
@@ -205,13 +220,16 @@ def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
                 normal = sum(f["motion"] > .10 for f in valid) >= 6
                 subtle = sum(f["motion"] > .045 for f in valid[6:]) >= 4
                 if (normal or subtle) and max(gaps) - min(gaps) > .012:
-                    progress(upto/total, "Comparing English readings")
+                    progress(.83*upto/total, "Comparing English readings")
                     stats["decoded"] += 1
-                    words, logits, vocab = decode(aligned(usable))
+                    images = aligned(usable)
+                    words, logits, vocab = decode(images)
                     if expert_text:
-                        spans.append((len(valid),fs,logits,vocab))
+                        spans.append((len(valid),fs,logits,vocab,images))
                     else:
-                        lines.extend(captions(words, fs, fs[0]["t"], fs[-1]["t"]+1/FPS, logits, vocab))
+                        slices = []
+                        lines.extend(captions(words, fs, fs[0]["t"], fs[-1]["t"]+1/FPS, logits, vocab, slices))
+                        inspect(images, fs, logits, vocab, slices)
             records = records[upto-chunk_start:]
             chunk_start = upto
 
@@ -243,7 +261,7 @@ def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
                         records.pop(0)
                         chunk_start += 1
                 if i % 5 == 0:
-                    progress((i+1)/total, "Tracking lips, face and body")
+                    progress(.80*(i+1)/total, "Tracking lips, face and body")
         if records:
             flush(len(frames))
         check()
@@ -256,7 +274,7 @@ def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
         if expert_text:
             if spans:
                 # Choose a continuous tracked interval without using the supplied words.
-                used, fs, logits, vocab = max(spans,key=lambda s:s[0])
+                used, fs, logits, vocab, images = max(spans,key=lambda s:s[0])
                 t0,t1 = fs[0]["t"],round(fs[-1]["t"]+1/FPS,3)
                 quality=round(float(np.mean([f["quality"] for f in fs])),3)
                 choices=rank_readings(logits,vocab)
@@ -264,6 +282,7 @@ def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
                     lines.append(dict(start=t0,end=t1,text=choices[0]["text"],review=[],
                                       quality=quality,alternatives=choices))
                     from expert import compare
+                    inspect(images, fs, logits, vocab, [(0, len(fs), choices)], expert_text)
                     progress(.98,"Scoring the supplied reading separately")
                     comparison=compare(logits,vocab,expert_text,choices)
                     comparison.update(start=t0,end=t1,used=used,total=len(frames),
@@ -285,6 +304,7 @@ def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
         check()
         progress(.99, "Measuring movement over time")
         behavior = summarize_behavior(frames, comparison)
+        evidence_review.finish(evidence, frames, behavior["events"])
         for f in frames:
             for k in ("anchors", "span", "center"):
                 f.pop(k, None)
@@ -297,6 +317,6 @@ def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
         return dict(start=start, end=end, fps=FPS, frames=frames, captions=lines,
                     reason=reason, diagnostics=stats, comparison=comparison, target=target,
                     shareMeaning="Relative CTC weights among displayed alternatives only. Not calibrated accuracy.",
-                    segments=segments, tracked=found, count=len(frames), behavior=behavior)
+                    segments=segments, tracked=found, count=len(frames), behavior=behavior, evidence=evidence)
     finally:
         cap.release()

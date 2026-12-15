@@ -16,21 +16,27 @@ const motionView = (() => {
   for(const [key,text] of Object.entries(regions))$('eventFilter').add(new Option(text,key));
   $('eventFilter').onchange=()=>{list();paint()};
   $('behaviorTab').onclick=()=>show(true);$('readTab').onclick=()=>show(false);
+  $('evidenceTab').onclick=()=>show('evidence');
   $('frameData').onclick=details;
   for(const name of names){
    const cell=node($('measureGrid'),'div','','');
    node(cell,'span','',name);node(cell,'strong','','—')
   }
-  if(new URLSearchParams(location.search).get('view')==='behavior')show(true)
+  const view=new URLSearchParams(location.search).get('view');
+  if(view==='behavior'||view==='evidence')show(view==='behavior'?true:view)
  }
  function show(value){
-  on=value;
-  $('readTab').setAttribute('aria-pressed',!on);
+  on=value===true;
+  const proof=value==='evidence';
+  $('readTab').setAttribute('aria-pressed',!on&&!proof);
   $('behaviorTab').setAttribute('aria-pressed',on);
-  $('transcript').classList.toggle('showBehavior',on);
-  for(const id of ['lines','hint','compare','add','tracking'])$(id).hidden=on;
+  $('evidenceTab').setAttribute('aria-pressed',proof);
+  $('evidence').hidden=!proof;
+  $('transcript').classList.toggle('showBehavior',on||proof);
+  for(const id of ['lines','hint','add','tracking'])$(id).hidden=on||proof;
   $('behavior').hidden=$('frameData').hidden=document.querySelector('.moment').hidden=!on;
-  active=-2;lastStamp=-1;update()
+  active=-2;lastStamp=-1;update();
+  if(proof)evidenceView.open()
  }
  function refresh(){
   const data=results?.behavior;

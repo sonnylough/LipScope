@@ -34,6 +34,16 @@ The independent search runs before the supplied words are scored. The comparison
 
 Check the interval and tracked frame count. If tracking breaks, the model uses the longest usable stretch. A short fragment can outscore a full sentence because the beginning or end is missing. In a test on a short reference clip, even the reference transcript received less than 0.1% of the relative weight. Rankings alone cannot confirm or disprove a statement.
 
+## Check what supports a reading
+
+Select **Evidence** after analysis. Choose an interval and a proposed reading. **Word review** lets you pause on the frame where the model places each word when constrained to fit the supplied text. This is a review point. The model can place a word even if it was never spoken. A token may be a whole word or just one part of it.
+
+- **Frame check** ranks a single text token against other text tokens at its alignment point. A blank means the model favored emitting no new text at that time. Blanks occur during speech too.
+- **Keep vs. omit** compares the complete reading with the same token sequence minus the selected word. A positive difference in natural log scores favors keeping the word. A negative one favors omitting it. Shorter sequences can have an advantage even if the original wording was correct.
+- **Stability** reports how often the leading reading remains first when the input changes. For selections up to 14 seconds, the app runs the original input, two small changes in crop scale and, where enough frames remain, two trims of up to 0.12 seconds. Each run uses the same underlying footage. The model ranking can change after recompression. Repeated agreement cannot establish accuracy.
+
+Longer selections use a single pass on each original AI lead. Rerun a short selection to inspect the other candidates. TXT and JSON include the evidence for the original hypotheses, even after manual caption edits.
+
 ## What the percentages mean
 
 LipScope compares up to three distinct English readings for each detected phrase. It uses CTC prefix beam search, scores the retained token sequences over possible frame alignments, and normalizes their weights over the displayed alternatives. A 70% share means that reading received 70% of the weight among the choices shown. It does not imply a 70% chance the speaker said it. There may be other readings outside the list. Clips with no usable face, too little motion or no supported words can return fewer options or a diagnostic message.

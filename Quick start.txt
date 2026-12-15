@@ -49,10 +49,24 @@ ranking the AI options independently. A matching phrase appears once.
 View comparison reopens the report. TXT and JSON include the comparison.
 Missing frames can favor a short fragment over a complete sentence.
 
+WORD REVIEW AND STABILITY
+
+Choose Evidence after analysis. Pick an interval and an AI or expert
+reading. Select a word to inspect the model's alignment and mouth crop.
+The time is a forced alignment point. It cannot confirm a word was spoken.
+The rank compares text tokens at that frame. The keep vs. omit difference
+is positive when keeping the word scores better. Short texts can score
+higher even when they are wrong.
+
+Use a range of up to 14 seconds for up to five runs with slight changes to
+crop scale or timing. The runs reuse the same footage. A change in ranking
+reveals sensitivity. The number of matching runs cannot measure accuracy.
+Longer ranges use a single pass on the leading AI reading per interval.
+
 EXPORT
 
 SRT    Timed subtitles with the current edits, relative to the original video.
-TXT    A time-stamped transcript with the ranked readings and shares.
+TXT    The transcript, ranked readings, word checks and repeat runs.
 CSV    Measured values by frame. Missing or unsampled values stay blank.
 JSON   Captions, review flags, movement events, landmarks and measurements.
        Time is in seconds. Face and mouth boxes are [left, top, width, height]

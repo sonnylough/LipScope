@@ -22,7 +22,8 @@ BASE = "/" + secrets.token_urlsafe(24) + "/"
 HIDE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 FFMPEG = str(ROOT / "tools" / "ffmpeg.exe")
 MIME = {"index.html": "text/html; charset=utf-8", "app.css": "text/css",
-        "app.js": "text/javascript", "behavior.js": "text/javascript", "icons.svg": "image/svg+xml",
+        "app.js": "text/javascript", "behavior.js": "text/javascript", "evidence.js": "text/javascript",
+        "icons.svg": "image/svg+xml",
         "logo.svg": "image/svg+xml"}
 
 

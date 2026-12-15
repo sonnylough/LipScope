@@ -32,8 +32,9 @@ function update(){
  $('cc').classList.toggle('toggled',showCC);$('marks').classList.toggle('toggled',marks);
  $('cc').setAttribute('aria-pressed',showCC);$('marks').setAttribute('aria-pressed',marks);
  $('filename').textContent=source||'English lip reading';$('filename').title=source;
- $('hint').textContent=results&&lines.length?'% compares the readings shown, not accuracy. Click a reading to use it.':'AI drafts can miss or confuse similar-looking words.';
+ $('hint').textContent=results&&lines.length?'% compares these choices. Open Evidence to check the wording.':'AI drafts can miss or confuse similar-looking words.';
  motionView.refresh();
+ evidenceView.refresh();
  paint();
 }
 function renderLines(){
@@ -180,12 +181,17 @@ function paint(){
   }
  }
  $('sub').hidden=!showCC||idx<0||picking||busy;
- if(idx>=0&&$('sub').textContent!==lines[idx].text)$('sub').textContent=lines[idx].text;
+ $('sub').classList.toggle('above',!!(evidenceView.on&&tracked&&f.roi[1]+f.roi[3]>.78));
+ if(idx>=0){
+  const caption=(evidenceView.on?'Caption · ':'')+lines[idx].text;
+  if($('sub').textContent!==caption)$('sub').textContent=caption;
+ }
  if(motionView.on)motionView.sync(j);
+ evidenceView.paint(f);
  wave(t);
 }
 function timelineBounds(){
- return motionView.on&&results&&Math.abs(results.start-from)<.025&&Math.abs(results.end-to)<.025
+ return (motionView.on||evidenceView.on)&&results&&Math.abs(results.start-from)<.025&&Math.abs(results.end-to)<.025
    ?[results.start,results.end-results.start]:[0,duration||1]
 }
 function wave(t){
@@ -206,7 +212,10 @@ function wave(t){
    g.fillStyle='#8d70fc29';g.fillRect((from-offset)*scale,0,(to-from)*scale,h-17);
    g.fillStyle=colors.accent;for(let a of [from,to])g.fillRect((a-offset)*scale,2,1,h-21)
  }
- if(motionView.on){
+ if(evidenceView.on){
+  g.fillStyle=colors.accent;
+  for(const word of evidenceView.words){const x=(word.t-offset)*scale;g.fillRect(x-2,1,4,7)}
+ }else if(motionView.on){
   g.fillStyle=colors.accent;
   for(const e of motionView.filtered){const x=(e.t-offset)*scale;g.beginPath();g.moveTo(x-4,1);g.lineTo(x+4,1);g.lineTo(x,8);g.fill()}
  }else for(const line of lines){g.fillStyle='#cea2ff9e';g.fillRect(line.start*scale,2,Math.max(1,(line.end-line.start)*scale-2),3)}
@@ -333,12 +342,17 @@ function comparisonView(){
     put('strong','',entry.shareLabel,row);
   }
  }
- put('p','cmpVerdict',r.conclusion);
+ const ev=results.evidence?.[0];
+ put('p','cmpVerdict',ev?.summary||r.conclusion);
  if(r.observations){
    const o=r.observations;
    put('p','cmpNote',o.lipChanges+' lip changes across '+o.movements+' movement observations in this interval. These are timing cues only. They do not change the word scores.');
    const review=put('button','compact','Inspect movements');
    review.type='button';review.onclick=()=>{modal.close();motionView.show(true);seek(r.start)}
+ }
+ if(ev){
+   const inspect=put('button','compact','Review words');inspect.id='inspectEvidence';
+   inspect.type='button';inspect.onclick=()=>{modal.close();motionView.show('evidence')}
  }
  if(r.caution)put('p','cmpWarning',r.caution);
  put('p','cmpNote','These weights compare only the listed readings. Even a correct sentence can score below 0.1%. This does not establish what was said.');
@@ -350,6 +364,7 @@ $('help').onclick=()=>dialog('Using LipScope',
  '<p><strong>3. Compare readings.</strong> Click a line to replay it and see the top three options. The percentages compare only those options. All three may be wrong. Click one to use it, or edit with the pencil.</p>'+
  '<p><strong>4. Compare expert.</strong> Pick a single utterance and enter an independent English interpretation. The comparison uses the longest usable span. Export TXT or JSON to keep the rankings.</p>'+
  '<p><strong>5. Behavior.</strong> Inspect movement estimates and click an observation to pause on its key frame. Frame data explains units. The timeline zooms into the analyzed range. Export CSV for measurements or JSON for the event log and landmarks.</p>'+
+ '<p><strong>6. Evidence.</strong> Inspect the original readings regardless of caption edits. Select an aligned word to seek to the model’s peak. A positive log difference favors retaining it, a negative value favors omitting it. Each token can be a word, a word part or a boundary. Stability checks repeat the same footage with slight crop and boundary changes for selections up to 14 seconds.</p>'+
  '<p>Visibility measures image quality. Mouth opening is the lip gap relative to mouth width. Neither measures accuracy. Dotted words have weaker model signals. Facial motion alone can be ambiguous.</p>'+
  '<p><kbd>Space</kbd> Play / pause &nbsp; <kbd>←</kbd> <kbd>→</kbd> Frame step<br><kbd>M</kbd> Tracking &nbsp; <kbd>C</kbd> Captions &nbsp; <kbd>F</kbd> Full screen</p>'+
  '<p>English · Non-commercial research only. Use footage you have permission to analyze. All processing stays on this computer.</p>');
@@ -367,6 +382,7 @@ for(const el of document.querySelectorAll('[data-out]'))el.onclick=()=>{
    const c=results.comparison;
    text+=['','EXPERT COMPARISON',stamp(c.start)+' – '+stamp(c.end)+'   '+c.used+' / '+c.total+' frames used','Independent AI   '+(c.ai||'—'),'Expert   '+c.expert,...c.choices.map((o,i)=>(i+1)+'. '+o.shareLabel+'   '+o.text+(o.isExpert?'   [expert]':'')),c.conclusion,c.caution||''].join('\r\n')
  }
+ if(type==='txt')text+='\r\n'+evidenceView.exportText();
  if(type==='json')text=JSON.stringify({...results,source,language:'en',model:'Auto-AVSR int8 CTC',audioUsed:false,captions:lines});
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type==='json'?'application/json':'text/plain;charset=utf-8'}));
  a.download=(source.replace(/\.[^.]+$/,'')||'video')+'-LipScope.'+type;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);if(type!=='csv')dirty=false
@@ -406,7 +422,7 @@ async function processVideo(file,expert=''){
     if(expert&&results.comparison)comparisonView();
   }
  }catch(e){toast(e.message==='Failed to fetch'?'The local session is unavailable. Reopen LipScope.':e.message)}
- finally{busy=false;task=null;renderLines()}
+ finally{busy=false;task=null;renderLines();if(evidenceView.on&&!modal.open&&has)evidenceView.open()}
 }
 $('cancel').onclick=()=>{$('cancel').disabled=true;$('busyTitle').textContent='Cancelling…';api('cancel','').catch(e=>toast(e.message))};
 $('analyze').onclick=()=>processVideo(null);
@@ -417,7 +433,7 @@ document.ondragleave=e=>{if(!e.relatedTarget)$('drop').hidden=true};
 document.ondrop=e=>{e.preventDefault();$('drop').hidden=true;const f=e.dataTransfer.files[0];if(f)processVideo(f)};
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}};
 new ResizeObserver(paint).observe(stage);new ResizeObserver(paint).observe($('scrub'));
-motionView.init();mesh();renderLines();
+evidenceView.init();motionView.init();mesh();renderLines();
 setInterval(()=>api('ping').catch(()=>{}),20000);
 (async()=>{
  try{
@@ -430,7 +446,7 @@ setInterval(()=>api('ping').catch(()=>{}),20000);
     const firstMovement=motionView.on?results.behavior?.events?.[0]?.t:null;
     seek(firstMovement??Math.min((results.comparison?.start??lines[0]?.start??from)+.24,to-.04));
    }
-   renderLines()
+   renderLines();if(evidenceView.on)evidenceView.open()
   }
  }catch(e){toast(e.message)}
 })();

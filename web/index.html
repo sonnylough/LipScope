@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#14152b"><title>LipScope · English lip reading</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="app.css">
-<script src="behavior.js" defer></script><script src="app.js" defer></script></head><body>
+<script src="evidence.js" defer></script><script src="behavior.js" defer></script><script src="app.js" defer></script></head><body>
 <div id="desk">
 <header>
   <div class="brand"><img src="logo.svg" alt="">LipScope</div>
@@ -10,6 +10,7 @@
   <span class="space"></span>
   <div class="local"><i></i>Local AI</div>
   <button id="import"><b data-i="FolderOpen"></b>Import video</button>
+  <button id="compare" disabled>Compare expert</button>
   <div id="exportWrap">
     <button id="export" aria-expanded="false" disabled><b data-i="Download"></b>Export<b data-i="ChevronDown"></b></button>
     <div id="menu" hidden>
@@ -56,11 +57,35 @@
       <div class="cap" id="views">
         <button id="readTab" aria-pressed="true" aria-controls="lines">AI transcript</button>
         <button id="behaviorTab" aria-pressed="false" aria-controls="behavior" title="Behavioral analysis">Behavior</button>
-        <span class="space"></span><button id="compare" class="compact" disabled>Compare expert</button><button id="add" class="flat icon" title="Add a caption at the playhead" aria-label="Add caption" disabled><b data-i="Plus"></b></button>
+        <button id="evidenceTab" aria-pressed="false" aria-controls="evidence">Evidence</button>
+        <span class="space"></span><button id="add" class="flat icon" title="Add a caption at the playhead" aria-label="Add caption" disabled><b data-i="Plus"></b></button>
         <button id="frameData" class="compact" hidden>Frame data</button>
       </div>
       <div id="lines"></div>
       <div id="hint">AI drafts can miss or confuse similar-looking words.</div>
+      <div id="evidence" hidden>
+        <div id="proofEmpty" class="placeholder"></div>
+        <div id="proofBody" hidden>
+          <div class="proofBar"><select id="spanChoice" aria-label="Analyzed interval"></select><span id="proofStats"></span></div>
+          <div class="proofSwitch">
+            <button id="proofWords" aria-pressed="true">Word review</button>
+            <button id="proofChecks" aria-pressed="false">Stability</button>
+          </div>
+          <div id="proofScroll">
+            <div id="wordReview">
+              <select id="sourceChoice" aria-label="Proposed reading"></select>
+              <p id="occurrences"></p>
+              <div id="wordList"></div>
+              <div id="wordDetails"></div>
+            </div>
+            <div id="trialReview" hidden>
+              <p id="proofSummary"></p>
+              <div id="checkList"></div>
+              <p class="proofNote" id="trialCaution"></p>
+            </div>
+          </div>
+        </div>
+      </div>
       <div id="behavior" hidden>
         <div id="behaviorEmpty" class="placeholder"></div>
         <div id="readouts" hidden>

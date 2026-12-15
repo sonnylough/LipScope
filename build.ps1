@@ -16,6 +16,7 @@ Set-Content -LiteralPath (Join-Path $python 'python312._pth') -Encoding ascii -V
 $include = @(
     'Quick start.txt','app\components.json','app\server.py','app\reader.py','app\beam.py','app\expert.py','app\tracking.py','app\setup.py',
     'app\behavior.py','app\face_motion.py','app\body_motion.py',
+    'app\review.py','app\word_evidence.py','web\evidence.js',
     'web\app.css','web\app.js','web\behavior.js','web\icons.svg','web\index.html','web\logo.svg','web\lucide-license.txt'
 )
 foreach ($file in $include) {
