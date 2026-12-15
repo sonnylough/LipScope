@@ -15,7 +15,8 @@ Expand-Archive -LiteralPath $PythonArchive -DestinationPath $python
 Set-Content -LiteralPath (Join-Path $python 'python312._pth') -Encoding ascii -Value @('python312.zip','.','..\app','..\runtime')
 $include = @(
     'Quick start.txt','app\components.json','app\server.py','app\reader.py','app\beam.py','app\expert.py','app\tracking.py','app\setup.py',
-    'web\app.css','web\app.js','web\icons.svg','web\index.html','web\logo.svg','web\lucide-license.txt'
+    'app\behavior.py','app\face_motion.py','app\body_motion.py',
+    'web\app.css','web\app.js','web\behavior.js','web\icons.svg','web\index.html','web\logo.svg','web\lucide-license.txt'
 )
 foreach ($file in $include) {
     $out = Join-Path $folder $file

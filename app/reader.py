@@ -11,6 +11,8 @@ import numpy as np
 import onnxruntime as ort
 from tracking import LipTracker, activity_segments
 from beam import candidates
+from body_motion import BodyTracker
+from behavior import summarize as summarize_behavior
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = ROOT / "models"
@@ -214,13 +216,14 @@ def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
             chunk_start = upto
 
         progress(0, "Loading face tracker")
-        with LipTracker(target=target, model_path=MODELS / "face_landmarker.task") as tracker:
+        with LipTracker(target=target, model_path=MODELS / "face_landmarker.task") as tracker, BodyTracker() as body:
             for i in range(total):
                 check()
                 ok, image = cap.read()
                 if not ok:
                     break
                 f = tracker.process(image, (first + i) / FPS)
+                f["bodyMotion"] = body.measure(image, f)
                 frames.append(f)
                 if f["found"]:
                     if not records:
@@ -240,7 +243,7 @@ def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
                         records.pop(0)
                         chunk_start += 1
                 if i % 5 == 0:
-                    progress((i+1)/total, "Tracking lips")
+                    progress((i+1)/total, "Tracking lips, face and body")
         if records:
             flush(len(frames))
         check()
@@ -279,6 +282,9 @@ def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
                 comparison=dict(expert=expert_text,choices=[],independent=[],share=None,rank=None,
                                 ai=None,used=0,total=len(frames),start=start,end=end,
                                 status="insufficient",conclusion="No comparable word sequence was recovered. The expert reading remains unverified.")
+        check()
+        progress(.99, "Measuring movement over time")
+        behavior = summarize_behavior(frames, comparison)
         for f in frames:
             for k in ("anchors", "span", "center"):
                 f.pop(k, None)
@@ -291,6 +297,6 @@ def analyze(path, start=0., end=None, target=None, progress=lambda *args: None,
         return dict(start=start, end=end, fps=FPS, frames=frames, captions=lines,
                     reason=reason, diagnostics=stats, comparison=comparison, target=target,
                     shareMeaning="Relative CTC weights among displayed alternatives only. Not calibrated accuracy.",
-                    segments=segments, tracked=found, count=len(frames))
+                    segments=segments, tracked=found, count=len(frames), behavior=behavior)
     finally:
         cap.release()

@@ -14,6 +14,16 @@ Review spoken English from silent video on Windows. LipScope follows a speaker�
 4. Select **Import video**, then **Analyze video**. For a group, set the time range first and use **Auto speaker** to click a face at the start of the shot.
 5. Click a line to replay it. Compare the three ranked readings, click one to use it, or edit the wording and times with the pencil. Export SRT subtitles for your selected text or TXT and JSON for the alternatives.
 
+## Inspect the speaker’s movements
+
+After analysis, open **Behavior**. The timeline zooms to your selection and marks observations above the lip motion graph. Filter by region and click a movement to pause at the relevant frame. Step through adjacent frames with the arrow keys. Open **Frame data** to see the measurements and units for both sides of the face.
+
+The app estimates head rotation, blink candidates, eyebrow height, lip opening, mouth corner movement and chin displacement. The head angles use a generic face model and an uncalibrated camera. Eye and mouth gaps are percentages of the respective widths. Brow, corner and chin measurements use the distance between the outer eye corners. Left and right refer to the screen. Changes in camera position or partial obstruction can look like movement.
+
+Include the upper body to see shoulder tilt and wrist paths. Torso measurements require visible hips. The tracker checks body landmarks against the selected face and links hands through the arms. The body overlay uses a matched sample within two preview frames. Missing values appear as dashes. Body samples are about 0.16 seconds apart. **Export → Motion by frame** saves the measured samples in CSV with blank cells for missing values. **Analysis data** saves the observation log and landmarks in JSON.
+
+These observations describe timing and visible geometry. A movement cannot establish a person's intent, truthfulness or exact words. The speech model ranks readings independently of gesture estimates.
+
 ## Compare a proposed reading
 
 Use **Full video** to select one utterance (0.4 to 14 seconds), then use **Auto speaker** to mark the intended face. Click **Compare expert** and type an English phrase. Export earlier edits first. The comparison replaces the previous analysis.
@@ -42,5 +52,5 @@ Run `./build.ps1` in PowerShell from a clean checkout on 64-bit Windows with the
 
 The [Auto-AVSR](https://github.com/mpc001/auto_avsr) English visual model by Ma et al. uses the [int8 ONNX conversion by eschmechel](https://huggingface.co/eschmechel/auto-avsr-lrs3-vsr-int8-onnx). Its LRS3 weights are restricted to **non-commercial research**. Setup obtains the weights from the publisher. They are excluded from this repository and the release archive.
 
-Face tracking uses [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker). The app uses OpenCV, ONNX Runtime, NumPy and the FFmpeg executable supplied by [imageio-ffmpeg](https://pypi.org/project/imageio-ffmpeg/0.6.0/). Licenses and notices accompany the downloaded packages. [Lucide icon notices](web/lucide-license.txt) are included.
+Tracking uses [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) and the pose and hand models in the pinned MediaPipe package. The app uses OpenCV, ONNX Runtime, NumPy and the FFmpeg executable supplied by [imageio-ffmpeg](https://pypi.org/project/imageio-ffmpeg/0.6.0/). Licenses and notices accompany the downloaded packages. [Lucide icon notices](web/lucide-license.txt) are included.
 

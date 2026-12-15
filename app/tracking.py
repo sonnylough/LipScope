@@ -10,6 +10,7 @@ from pathlib import Path
 import time
 
 import numpy as np
+from face_motion import measure as face_measurements
 
 
 # Closed contours, ordered left-to-right along the top, then back along the bottom.
@@ -110,6 +111,7 @@ class LipTracker:
         self._zoom = None
         self._window = None
         self._search_after = -1.
+        self._reference_image = self._reference_face = None
 
     def __enter__(self):
         return self
@@ -223,10 +225,26 @@ class LipTracker:
 
     def process(self, bgr, t):
         """Analyze one OpenCV BGR uint8 video frame."""
+        import cv2
+
         t = float(t)
         h, w = bgr.shape[:2]
         size = np.array([w, h], dtype=float)
+        # Temporal filters can drift when the video repeats a still. Compare
+        # against the last distinct image so slow changes can accumulate.
+        thumb = cv2.resize(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY),
+                           (128, 96), interpolation=cv2.INTER_AREA)
+        # Keep the model's internal clock and crop updates in sync even when
+        # isolated duplicate frames appear in otherwise continuous speech.
         chosen = self._track(bgr, size, t)
+        repeated = False
+        if chosen is not None and self._reference_face is not None:
+            diff = cv2.absdiff(thumb, self._reference_image)
+            repeated = diff.max() <= 3 and diff.mean() < .04
+        if repeated:
+            chosen = self._reference_face
+        else:
+            self._reference_image, self._reference_face = thumb, chosen
         if chosen is None:
             self._last_shape = self._zoom = None
             return _empty(t)
@@ -258,6 +276,7 @@ class LipTracker:
         anchors = np.vstack(((p[33] + p[133]) * .5, (p[263] + p[362]) * .5,
                              p[1], p[61], p[291]))
         return dict(t=round(t, 5), found=True, face=face, roi=roi,
+                    faceMotion=face_measurements(p, w, h),
                     lips=_unit_points(p[OUTER], size), inner=_unit_points(p[INNER], size),
                     anchors=_unit_points(anchors, size), center=_unit_points(center, size),
                     mouth_px=round(width, 1),

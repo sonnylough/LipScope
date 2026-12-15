@@ -10,7 +10,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("LipScope")]
 [assembly: AssemblyProduct("LipScope")]
 [assembly: AssemblyDescription("English visual speech review and first-run setup")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 internal static class LipScope
 {

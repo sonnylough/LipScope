@@ -26,6 +26,20 @@ GET STARTED
    Export before running another analysis, refreshing or closing the window.
    The next analysis replaces the previous set of captions.
 
+BEHAVIORAL ANALYSIS
+
+After analyzing a shot, select Behavior. Click a movement to pause on its
+key frame. Use the arrows to review nearby frames. The timeline zooms to
+the analyzed range. Purple markers match the selected movement filter.
+Frame data shows side-by-side measurements. Left and right follow the screen.
+
+Angles are estimates from video. Mouth and lid gaps are percentages of the
+corresponding width. Brow height, corner lift and chin shift use the span
+between outer eye corners. Body samples are about 0.16 seconds apart.
+Include the shoulders and arms for wrist trajectories and hips for torso
+tilt. A dash means a reading is unavailable. Blur and camera motion can
+affect the results. Gestures cannot verify a phrase, intention or truth.
+
 COMPARE AN EXPERT READING
 
 Choose a range of 0.4 to 14 seconds and select a face if needed. Export
@@ -39,7 +53,8 @@ EXPORT
 
 SRT    Timed subtitles with the current edits, relative to the original video.
 TXT    A time-stamped transcript with the ranked readings and shares.
-JSON   Caption data, review flags, mouth motion and frame measurements.
+CSV    Measured values by frame. Missing or unsampled values stay blank.
+JSON   Captions, review flags, movement events, landmarks and measurements.
        Time is in seconds. Face and mouth boxes are [left, top, width, height]
        as fractions of the frame. Lip coordinates are also normalized.
        Empty detections mean the selected face was not located in that frame.

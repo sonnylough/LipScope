@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#14152b"><title>LipScope · English lip reading</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="app.css">
-<script src="app.js" defer></script></head><body>
+<script src="behavior.js" defer></script><script src="app.js" defer></script></head><body>
 <div id="desk">
 <header>
   <div class="brand"><img src="logo.svg" alt="">LipScope</div>
@@ -15,6 +15,7 @@
     <div id="menu" hidden>
       <button data-out="srt"><b data-i="Captions"></b>Subtitles <small>SRT</small></button>
       <button data-out="txt"><b data-i="FileText"></b>Transcript <small>TXT</small></button>
+      <button data-out="csv"><b data-i="FileText"></b>Motion by frame <small>CSV</small></button>
       <button data-out="json"><b data-i="FileJson"></b>Analysis data <small>JSON</small></button>
     </div>
   </div>
@@ -52,9 +53,25 @@
   </section>
   <aside>
     <section class="box" id="transcript">
-      <div class="cap"><h2>AI transcript</h2><span class="space"></span><button id="compare" class="compact" disabled>Compare expert</button><button id="add" class="flat icon" title="Add a caption at the playhead" aria-label="Add caption" disabled><b data-i="Plus"></b></button></div>
+      <div class="cap" id="views">
+        <button id="readTab" aria-pressed="true" aria-controls="lines">AI transcript</button>
+        <button id="behaviorTab" aria-pressed="false" aria-controls="behavior" title="Behavioral analysis">Behavior</button>
+        <span class="space"></span><button id="compare" class="compact" disabled>Compare expert</button><button id="add" class="flat icon" title="Add a caption at the playhead" aria-label="Add caption" disabled><b data-i="Plus"></b></button>
+        <button id="frameData" class="compact" hidden>Frame data</button>
+      </div>
       <div id="lines"></div>
       <div id="hint">AI drafts can miss or confuse similar-looking words.</div>
+      <div id="behavior" hidden>
+        <div id="behaviorEmpty" class="placeholder"></div>
+        <div id="readouts" hidden>
+          <div class="motionHead"><h2>Behavioral analysis</h2><span id="frameTime"></span></div>
+          <div id="measureGrid"></div>
+          <div id="gestureCounts"></div>
+          <div class="motionHead"><h2 id="observationCount">Observations</h2><select id="eventFilter" aria-label="Filter movement by region"></select></div>
+          <div id="observations"></div>
+          <div id="behaviorNote"></div>
+        </div>
+      </div>
     </section>
     <section class="box" id="tracking">
       <div class="cap"><h2>Lip tracking</h2><span class="space"></span><span id="trackingState">Awaiting video</span></div>
@@ -72,7 +89,7 @@
 <section class="timeline box">
   <div class="timeHead">
     <h3>Lip motion</h3>
-    <span class="legend motion">Movement</span><span class="legend gap">Tracking gap</span>
+    <span class="legend motion">Movement</span><span class="legend gap">Tracking gap</span><span class="legend moment" hidden>Observation</span>
     <span class="space"></span>
     <button class="compact" id="range" disabled><b data-i="MoveHorizontal"></b><span>Full video</span></button>
     <div id="clock"><span id="current">00:00.00</span><em>/</em><span id="total">00:00.00</span></div>

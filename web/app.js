@@ -33,6 +33,7 @@ function update(){
  $('cc').setAttribute('aria-pressed',showCC);$('marks').setAttribute('aria-pressed',marks);
  $('filename').textContent=source||'English lip reading';$('filename').title=source;
  $('hint').textContent=results&&lines.length?'% compares the readings shown, not accuracy. Click a reading to use it.':'AI drafts can miss or confuse similar-looking words.';
+ motionView.refresh();
  paint();
 }
 function renderLines(){
@@ -160,7 +161,8 @@ function paint(){
    const pos=(a,b)=>[x+a*w,y+b*h],zoom=(a,b)=>[(a-rx)/rw*480,(b-ry)/rh*300];
    contour(g,f.lips,pos);contour(z,f.lips,zoom,true);contour(z,f.inner,zoom);
    const cx=x+rx*w,cy=y+(ry+rh*.4)*h;
-   if(cx>x+84){g.beginPath();g.moveTo(cx+rw*w*.12,cy);g.lineTo(cx-8,cy-16);g.lineTo(cx-26,cy-16);g.strokeStyle=colors.motion;g.lineWidth=1;g.stroke();g.fillStyle='#10132eeb';g.fillRect(cx-77,cy-26,51,20);g.fillStyle=colors.motion;g.font='600 11px Consolas';g.fillText('MOUTH',cx-68,cy-12)}
+   if(motionView.on)motionView.overlay(g,pos,j);
+   else if(cx>x+84){g.beginPath();g.moveTo(cx+rw*w*.12,cy);g.lineTo(cx-8,cy-16);g.lineTo(cx-26,cy-16);g.strokeStyle=colors.motion;g.lineWidth=1;g.stroke();g.fillStyle='#10132eeb';g.fillRect(cx-77,cy-26,51,20);g.fillStyle=colors.motion;g.font='600 11px Consolas';g.fillText('MOUTH',cx-68,cy-12)}
   }
  }
  if(target&&!picking&&Math.abs(t-from)<.02){
@@ -179,11 +181,17 @@ function paint(){
  }
  $('sub').hidden=!showCC||idx<0||picking||busy;
  if(idx>=0&&$('sub').textContent!==lines[idx].text)$('sub').textContent=lines[idx].text;
+ if(motionView.on)motionView.sync(j);
  wave(t);
+}
+function timelineBounds(){
+ return motionView.on&&results&&Math.abs(results.start-from)<.025&&Math.abs(results.end-to)<.025
+   ?[results.start,results.end-results.start]:[0,duration||1]
 }
 function wave(t){
  const [g,w,h]=context($('wave'));if(!w||!h)return;
- const y=(h-20)/2, dur=duration||1,scale=w/dur;
+ const [offset,dur]=timelineBounds(),y=(h-20)/2,scale=w/dur;
+ t-=offset;
  const steps=[.1,.2,.5,1,2,5,10,15,20,30,60,120,300,600,1200,1800,3600,7200];
  const step=steps.find(s=>s*scale>=68)||Math.ceil(dur/8);
  g.font='11px Consolas';g.fillStyle='#a6aac9';
@@ -191,17 +199,20 @@ function wave(t){
  for(let i=0;i<=tickCount;i++){
   const x=duration?i*step*scale:i*w/tickCount;if(x>w)break;
   g.fillStyle='#2a3049';g.fillRect(Math.round(x),6,1,h-27);g.fillStyle='#aeb4d2';
-  const s=step*i,txt=duration?(s>=60?Math.floor(s/60)+'m '+(s%60?s%60+'s':''):Number(s.toFixed(1))+'s'):(i===0?'0s':'');
+   const s=Number((offset+step*i).toFixed(2)),txt=duration?(s>=60?Math.floor(s/60)+'m '+(s%60?Number((s%60).toFixed(2))+'s':''):s+'s'):(i===0?'0s':'');
   if(x+g.measureText(txt).width<w)g.fillText(txt,x+2,h-3)
  }
  if(isPartial()){
-   g.fillStyle='#8d70fc29';g.fillRect(from*scale,0,(to-from)*scale,h-17);
-   g.fillStyle=colors.accent;for(let a of [from,to])g.fillRect(a*scale,2,1,h-21)
+   g.fillStyle='#8d70fc29';g.fillRect((from-offset)*scale,0,(to-from)*scale,h-17);
+   g.fillStyle=colors.accent;for(let a of [from,to])g.fillRect((a-offset)*scale,2,1,h-21)
  }
- for(const line of lines){g.fillStyle='#cea2ff9e';g.fillRect(line.start*scale,2,Math.max(1,(line.end-line.start)*scale-2),3)}
+ if(motionView.on){
+  g.fillStyle=colors.accent;
+  for(const e of motionView.filtered){const x=(e.t-offset)*scale;g.beginPath();g.moveTo(x-4,1);g.lineTo(x+4,1);g.lineTo(x,8);g.fill()}
+ }else for(const line of lines){g.fillStyle='#cea2ff9e';g.fillRect(line.start*scale,2,Math.max(1,(line.end-line.start)*scale-2),3)}
  const n=results?.frames.length||0;
  for(let x=0;x<w;x+=3){
-  const a=Math.floor((x/scale-(results?.start||0))*25),b=Math.max(a+1,Math.ceil(((x+3)/scale-(results?.start||0))*25));
+  const a=Math.floor((x/scale+offset-(results?.start||0))*25),b=Math.max(a+1,Math.ceil(((x+3)/scale+offset-(results?.start||0))*25));
   let m=0,found=false;
   if(a<n&&b>0&&n){
    for(let k=Math.max(0,a);k<Math.min(b,n);k++){let f=results.frames[k];if(f.found){found=true;m=Math.max(m,.82*f.motion+Math.min(.18,f.open*.5))}}
@@ -209,6 +220,7 @@ function wave(t){
    let amp=found?2+m*Math.max(3,y-9):5;g.fillRect(x,y-amp,2,amp*2)
   }else{g.fillStyle='#40486e';g.fillRect(x,y-1,1.8,2.5)}
  }
+ if(t<-.0001||t>dur+.0001)return;
  const px=clamp(t*scale,1,w-1);g.fillStyle=colors.playhead;g.fillRect(px,2,1.5,h-19);g.beginPath();g.moveTo(px-5,0);g.lineTo(px+6,0);g.lineTo(px+.5,7);g.fill();
 }
 function seek(t){if(!has)return;v.currentTime=clamp(t,0,Math.max(0,duration-.0001));paint()}
@@ -232,7 +244,11 @@ stage.onclick=e=>{
  if(a<0||a>1||b<0||b>1)return;
  target=[a,b];picking=false;update();toast('Speaker marked. Run analysis to track this face.')
 };
-function scrub(e){const r=$('scrub').getBoundingClientRect();seek(Math.floor(clamp((e.clientX-r.left)/r.width,0,1)*duration*25)/25)}
+function scrub(e){
+ const r=$('scrub').getBoundingClientRect(),[offset,dur]=timelineBounds();
+ const t=offset+clamp((e.clientX-r.left)/r.width,0,1)*dur;
+ seek(Math.floor(Math.min(offset+dur-.04,t)*25+.0001)/25)
+}
 $('scrub').onpointerdown=e=>{if(!has||busy)return;wasPlaying=!v.paused;v.pause();picking=false;update();drag=true;$('scrub').setPointerCapture(e.pointerId);scrub(e)};
 $('scrub').onpointermove=e=>{if(drag)scrub(e)};
 $('scrub').onlostpointercapture=()=>{if(drag&&wasPlaying)v.play();drag=false};
@@ -318,6 +334,12 @@ function comparisonView(){
   }
  }
  put('p','cmpVerdict',r.conclusion);
+ if(r.observations){
+   const o=r.observations;
+   put('p','cmpNote',o.lipChanges+' lip changes across '+o.movements+' movement observations in this interval. These are timing cues only. They do not change the word scores.');
+   const review=put('button','compact','Inspect movements');
+   review.type='button';review.onclick=()=>{modal.close();motionView.show(true);seek(r.start)}
+ }
  if(r.caution)put('p','cmpWarning',r.caution);
  put('p','cmpNote','These weights compare only the listed readings. Even a correct sentence can score below 0.1%. This does not establish what was said.');
 }
@@ -327,6 +349,7 @@ $('help').onclick=()=>dialog('Using LipScope',
  '<p><strong>2. Choose the speaker.</strong> The default tracks the largest visible face at the start. For a group shot, set the range first, then click Auto speaker and pick a face. Analyze separate shots individually.</p>'+
  '<p><strong>3. Compare readings.</strong> Click a line to replay it and see the top three options. The percentages compare only those options. All three may be wrong. Click one to use it, or edit with the pencil.</p>'+
  '<p><strong>4. Compare expert.</strong> Pick a single utterance and enter an independent English interpretation. The comparison uses the longest usable span. Export TXT or JSON to keep the rankings.</p>'+
+ '<p><strong>5. Behavior.</strong> Inspect movement estimates and click an observation to pause on its key frame. Frame data explains units. The timeline zooms into the analyzed range. Export CSV for measurements or JSON for the event log and landmarks.</p>'+
  '<p>Visibility measures image quality. Mouth opening is the lip gap relative to mouth width. Neither measures accuracy. Dotted words have weaker model signals. Facial motion alone can be ambiguous.</p>'+
  '<p><kbd>Space</kbd> Play / pause &nbsp; <kbd>←</kbd> <kbd>→</kbd> Frame step<br><kbd>M</kbd> Tracking &nbsp; <kbd>C</kbd> Captions &nbsp; <kbd>F</kbd> Full screen</p>'+
  '<p>English · Non-commercial research only. Use footage you have permission to analyze. All processing stays on this computer.</p>');
@@ -335,8 +358,9 @@ $('export').onclick=()=>menu($('menu').hidden);
 document.addEventListener('click',e=>{if(!e.target.closest('#exportWrap'))menu(false)});
 for(const el of document.querySelectorAll('[data-out]'))el.onclick=()=>{
  menu(false);const type=el.dataset.out;
- if(!lines.length&&type!=='json'&&!(type==='txt'&&results.comparison))return toast('Add a caption before exporting a transcript.');
+ if(!lines.length&&!['json','csv'].includes(type)&&!(type==='txt'&&results.comparison))return toast('Add a caption before exporting a transcript.');
  let text='';
+ if(type==='csv')text=motionView.csv();
  if(type==='srt')text=lines.map((l,i)=>[i+1,stamp(l.start,true)+' --> '+stamp(l.end,true),l.text,''].join('\r\n')).join('\r\n');
  if(type==='txt')text=['LipScope   |   English visual speech draft',source,'Percentages are relative weights among listed readings, not accuracy.','',...lines.flatMap(l=>[stamp(l.start)+'  '+l.text,...(l.alternatives||[]).map((a,i)=>'  '+(i+1)+'. '+a.share.toFixed(1)+'%  '+a.text),''])].join('\r\n');
  if(type==='txt'&&results.comparison){
@@ -345,7 +369,7 @@ for(const el of document.querySelectorAll('[data-out]'))el.onclick=()=>{
  }
  if(type==='json')text=JSON.stringify({...results,source,language:'en',model:'Auto-AVSR int8 CTC',audioUsed:false,captions:lines});
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type==='json'?'application/json':'text/plain;charset=utf-8'}));
- a.download=(source.replace(/\.[^.]+$/,'')||'video')+'-LipScope.'+type;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);dirty=false
+ a.download=(source.replace(/\.[^.]+$/,'')||'video')+'-LipScope.'+type;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);if(type!=='csv')dirty=false
 };
 async function api(path,body){
  let r=await fetch(path,body===undefined?{}:{method:'POST',headers:{'X-LipScope':'local'},body});
@@ -393,7 +417,7 @@ document.ondragleave=e=>{if(!e.relatedTarget)$('drop').hidden=true};
 document.ondrop=e=>{e.preventDefault();$('drop').hidden=true;const f=e.dataTransfer.files[0];if(f)processVideo(f)};
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}};
 new ResizeObserver(paint).observe(stage);new ResizeObserver(paint).observe($('scrub'));
-mesh();renderLines();
+motionView.init();mesh();renderLines();
 setInterval(()=>api('ping').catch(()=>{}),20000);
 (async()=>{
  try{
@@ -403,7 +427,8 @@ setInterval(()=>api('ping').catch(()=>{}),20000);
    if(st.results){
     results=await api('result');lines=results.captions.map(l=>({...l}));
     from=results.start;to=results.end;target=results.target||null;
-    seek(Math.min((results.comparison?.start??lines[0]?.start??from)+.24,to-.04));
+    const firstMovement=motionView.on?results.behavior?.events?.[0]?.t:null;
+    seek(firstMovement??Math.min((results.comparison?.start??lines[0]?.start??from)+.24,to-.04));
    }
    renderLines()
   }
